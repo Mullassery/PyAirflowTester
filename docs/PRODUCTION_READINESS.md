@@ -1,6 +1,6 @@
 # Production Readiness Assessment: PyAirflowTester
 
-**Repository:** /Users/georgimullassery/Desktop/Projects/PyAirflowTester
+**Repository:** https://github.com/Mullassery/PyAirflowTester
 **Assessment Date:** 2026-10-27T06:21:13Z
 **Assessment Type:** Read-only audit (no source code modifications)
 

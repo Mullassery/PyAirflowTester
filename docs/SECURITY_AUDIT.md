@@ -1,7 +1,7 @@
 # Security Vulnerability Audit - PyAirflowTester
 
 **Audit Date:** 2026-10-27
-**Repository:** /Users/georgimullassery/Desktop/Projects/PyAirflowTester
+**Repository:** https://github.com/Mullassery/PyAirflowTester
 **Total Findings:** 134
 
 ## Summary
