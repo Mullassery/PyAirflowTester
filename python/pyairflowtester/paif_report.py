@@ -71,7 +71,12 @@ def build_document(
         rule_set_version=__version__,
         command=list(command),
         inputs=inputs,
-        scope=scope_from(mode="batch"),
+        # One report per DAG folder (or config file): the family inbox keeps
+        # the latest per tool, command and scope.
+        scope=scope_from(
+            mode="batch",
+            key="airflow.dags:" + str((dags_dir or config_path or Path(".")).resolve()),
+        ),
     )
     categories = _categories()
     ids_by_file: Dict[str, List[str]] = {}
