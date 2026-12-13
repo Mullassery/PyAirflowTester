@@ -137,7 +137,11 @@ def scan(path, dags, dbt, airflow_cfg, format, output, severity, fail_on):
         )
         with otel_span("pyairflowtester.scan", doc):
             pass
-        doc.write(output)
+        try:
+            doc.write(output)
+        except OSError as exc:
+            click.echo(f"Error: {exc}", err=True)
+            sys.exit(2)
         console.print(f"{len(doc.findings)} findings written as PAIF")
         if fail_on != "never":
             limit = SEVERITIES.index(fail_on)

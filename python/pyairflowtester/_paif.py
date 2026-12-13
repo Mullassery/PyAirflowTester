@@ -43,14 +43,19 @@ _TRACEPARENT = re.compile(r"^00-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}$")
 _DURATION = re.compile(r"^(\d+)([smhd])$")
 
 
-def fingerprint(tool: str, rule_id: str, resource_id: str, discriminator: str = "") -> str:
+def fingerprint(
+    tool: str, rule_id: str, resource_id: str, discriminator: str = ""
+) -> str:
     joined = "\x1f".join((tool, rule_id, resource_id, discriminator))
     return "sha256:" + hashlib.sha256(joined.encode("utf-8")).hexdigest()
 
 
 def now() -> str:
     return (
-        _dt.datetime.now(_dt.timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+        _dt.datetime.now(_dt.timezone.utc)
+        .replace(microsecond=0)
+        .isoformat()
+        .replace("+00:00", "Z")
     )
 
 
@@ -97,7 +102,9 @@ def parse_duration(value: str | None) -> int | None:
     match = _DURATION.match(text)
     if not match:
         raise ValueError(f"not a duration: {value!r} (use seconds, or 30s/15m/2h/1d)")
-    return int(match.group(1)) * {"s": 1, "m": 60, "h": 3600, "d": 86400}[match.group(2)]
+    return (
+        int(match.group(1)) * {"s": 1, "m": 60, "h": 3600, "d": 86400}[match.group(2)]
+    )
 
 
 def sha256_file(path: str) -> str | None:
@@ -259,7 +266,9 @@ class PaifDocument:
         self.findings.append(finding)
         return finding
 
-    def check(self, kind: str, resource_id: str, passed: bool, detail: str | None = None) -> None:
+    def check(
+        self, kind: str, resource_id: str, passed: bool, detail: str | None = None
+    ) -> None:
         entry: dict[str, Any] = {
             "kind": kind,
             "resource": resource_id,
@@ -270,7 +279,9 @@ class PaifDocument:
         self.checks.append(entry)
 
     def count(self, resource_id: str, value: int, stage: str = "output") -> None:
-        self.counts.append({"resource": resource_id, "count": int(value), "stage": stage})
+        self.counts.append(
+            {"resource": resource_id, "count": int(value), "stage": stage}
+        )
 
     def fresh(
         self,
@@ -343,10 +354,32 @@ class PaifDocument:
 
 
 def _atomic_write(target: Path, text: str) -> None:
-    target.parent.mkdir(parents=True, exist_ok=True)
-    tmp = target.with_name(target.name + ".tmp")
-    tmp.write_text(text, encoding="utf-8")
-    tmp.replace(target)
+    """Write via a temp file and rename, so readers never see half a document.
+
+    Special files (``/dev/null``, a pipe, ``/dev/stdout``) cannot be renamed
+    over; they are written directly. Failures raise ``OSError`` naming the
+    path and the reason.
+    """
+    blocker = next((p for p in target.parents if p.exists() and not p.is_dir()), None)
+    if blocker is not None:
+        raise OSError(
+            f"could not write the PAIF report to {target}: {blocker} is a file, "
+            "not a directory. Pass an --output path inside a directory."
+        )
+    try:
+        if target.exists() and not target.is_file():
+            with target.open("w", encoding="utf-8") as handle:
+                handle.write(text)
+            return
+        target.parent.mkdir(parents=True, exist_ok=True)
+        tmp = target.with_name(target.name + ".tmp")
+        tmp.write_text(text, encoding="utf-8")
+        tmp.replace(target)
+    except OSError as exc:
+        raise OSError(
+            f"could not write the PAIF report to {target}: {exc.strerror or exc}. "
+            "Check that the directory exists and is writable, or pass another --output."
+        ) from exc
 
 
 @contextlib.contextmanager
@@ -364,7 +397,11 @@ def otel_span(
     except Exception:  # pragma: no cover - optional dependency
         yield
         return
-    carrier = {"traceparent": os.environ["TRACEPARENT"]} if os.environ.get("TRACEPARENT") else {}
+    carrier = (
+        {"traceparent": os.environ["TRACEPARENT"]}
+        if os.environ.get("TRACEPARENT")
+        else {}
+    )
     tracer = ot_trace.get_tracer(doc.tool, doc.version)
     with tracer.start_as_current_span(name, context=extract(carrier)) as span:
         try:
