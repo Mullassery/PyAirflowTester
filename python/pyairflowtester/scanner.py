@@ -15,8 +15,13 @@ logger = logging.getLogger(__name__)
 class Scanner:
     """Static analysis scanner for artifacts."""
 
-    def __init__(self):
-        """Initialize scanner."""
+    def __init__(self, dbt_manifest: "Path | None" = None):
+        """Initialize scanner.
+
+        ``dbt_manifest`` lets AFW021 check that dbt selectors in DAG tasks
+        match real dbt nodes; without it that rule is skipped.
+        """
+        self.dbt_manifest = dbt_manifest
         self.dag_rules = self._get_dag_rules()
         self.dbt_rules = self._get_dbt_rules()
         self.config_rules = self._get_config_rules()
@@ -175,7 +180,7 @@ class Scanner:
         return violations
 
     def _get_dag_rules(self) -> List:
-        """Get DAG analysis rules (AFW001-AFW015)."""
+        """Get DAG analysis rules (AFW001-AFW021)."""
         from pyairflowtester.rules.dag import (
             CircularDependencyRule,
             ExpensiveImportsRule,
@@ -195,6 +200,7 @@ class Scanner:
             SourceCodePoolConfigurationRule,
             TaskCountRule,
         )
+        from pyairflowtester.rules.pipeline import pipeline_rules
 
         return [
             # Basic rules (AFW001-AFW004)
@@ -214,6 +220,8 @@ class Scanner:
             DocumentationRule(),
             AlertingConfigurationRule(),
             OperatorDeprecationRule(),
+            # Data-pipeline rules (AFW016-AFW021)
+            *pipeline_rules(self.dbt_manifest),
         ]
 
     def _get_dbt_rules(self) -> List:

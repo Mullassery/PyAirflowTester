@@ -48,7 +48,13 @@ from pyairflowtester.rules.dbt import (
 
 
 def get_all_rules():
-    """Get all available rules (35 total)."""
+    """Get all available rules (39 total)."""
+    from pyairflowtester.rules.pipeline import RULE_CATALOG
+
+    return [*_BASE_RULES, *[{**r, "description": r["name"]} for r in RULE_CATALOG]]
+
+
+def _base_rules():
     return [
         # DAG Analysis Rules (AFW001-AFW015)
         {
@@ -359,3 +365,5 @@ __all__ = [
     "DAGFolderConfigurationRule",
     "get_all_rules",
 ]
+
+_BASE_RULES = _base_rules()

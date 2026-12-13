@@ -25,8 +25,17 @@ logger = logging.getLogger(__name__)
 
 @click.group()
 def dependency_cli():
-    """Dependency Intelligence commands."""
-    pass
+    """Dependency Intelligence commands (deprecated: use PyBlastRadius).
+
+    The cross-system dependency graph, blast radius, graph drift and risk
+    scoring belong to PyBlastRadius in the Data Pipeline Reliability & Quality
+    family. These commands keep working for now.
+    """
+    click.echo(
+        "Note: 'pyairflowtester dependency' is deprecated; the dependency graph and "
+        "blast radius belong to PyBlastRadius. It keeps working for now.",
+        err=True,
+    )
 
 
 @dependency_cli.command()

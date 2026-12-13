@@ -50,9 +50,10 @@ def main():
 )
 @click.option(
     "--format",
-    type=click.Choice(["json", "html", "markdown", "sarif"]),
+    type=click.Choice(["json", "html", "markdown", "sarif", "paif"]),
     default="json",
-    help="Output format",
+    help="Output format; 'paif' is the family's Pipeline Assurance Interchange Format "
+    "(written to --output, or stdout).",
 )
 @click.option(
     "--output",
@@ -64,19 +65,32 @@ def main():
     "--severity",
     type=click.Choice(["critical", "high", "medium", "low", "info"]),
     default="medium",
-    help="Minimum severity level to report",
+    help="Minimum severity level to report (PAIF output always carries every finding)",
 )
-def scan(path, dags, dbt, airflow_cfg, format, output, severity):
+@click.option(
+    "--fail-on",
+    type=click.Choice(["critical", "high", "medium", "low", "info", "never"]),
+    default="never",
+    show_default=True,
+    help="Exit 1 when a finding is at least this severe.",
+)
+def scan(path, dags, dbt, airflow_cfg, format, output, severity, fail_on):
     """
     Scan Airflow DAGs and dbt projects for issues.
 
     Performs static analysis to detect configuration issues, anti-patterns,
     and potential reliability risks before deployment.
     """
+    import sys
+
+    if format == "paif":
+        # stdout carries the PAIF document; progress goes to stderr.
+        console.file = sys.stderr
     console.print("[bold cyan]PyAirflowTester Scanner[/bold cyan]")
     console.print(f"Target: {path}\n")
 
-    scanner = Scanner()
+    manifest = Path(dbt) / "target" / "manifest.json" if dbt else None
+    scanner = Scanner(dbt_manifest=manifest)
 
     # Scan DAGs if path provided
     if dags:
@@ -91,6 +105,12 @@ def scan(path, dags, dbt, airflow_cfg, format, output, severity):
         console.print("[yellow]Scanning dbt project...[/yellow]")
         dbt_violations = scanner.scan_dbt(Path(dbt))
         console.print(f"  Found {len(dbt_violations)} violations\n")
+        console.print(
+            "[yellow]DBT001-DBT003 are deprecated: dbt project analysis belongs to "
+            "PyDBTGuard ('pydbtguard check'). They still run here but are not "
+            "exported as PAIF. --dbt is still used to check dbt selectors in DAG "
+            "tasks (AFW021).[/yellow]\n"
+        )
     else:
         dbt_violations = []
 
@@ -103,6 +123,27 @@ def scan(path, dags, dbt, airflow_cfg, format, output, severity):
         config_violations = []
 
     all_violations = dag_violations + dbt_violations + config_violations
+
+    if format == "paif":
+        from pyairflowtester._paif import SEVERITIES, otel_span
+        from pyairflowtester.paif_report import build_document
+
+        doc = build_document(
+            all_violations,
+            dags_dir=Path(dags) if dags else None,
+            config_path=Path(airflow_cfg) if airflow_cfg else None,
+            dbt_dir=Path(dbt) if dbt else None,
+            command=["pyairflowtester", *sys.argv[1:]],
+        )
+        with otel_span("pyairflowtester.scan", doc):
+            pass
+        doc.write(output)
+        console.print(f"{len(doc.findings)} findings written as PAIF")
+        if fail_on != "never":
+            limit = SEVERITIES.index(fail_on)
+            if any(SEVERITIES.index(f["severity"]) <= limit for f in doc.findings):
+                sys.exit(1)
+        return
 
     if not all_violations:
         console.print("[green]✓ No violations found![/green]")
@@ -126,6 +167,12 @@ def scan(path, dags, dbt, airflow_cfg, format, output, severity):
         generator = ReportGenerator()
         report_path = generator.generate(format, filtered, Path(output))
         console.print(f"\n[green]Report generated:[/green] {report_path}")
+
+    if fail_on != "never":
+        from pyairflowtester.models import SEVERITY_WEIGHTS as _W
+
+        if any(_W.get(v.get("severity", "info"), 0) >= _W[fail_on] for v in all_violations):
+            sys.exit(1)
 
 
 @main.command()
@@ -392,12 +439,26 @@ from pyairflowtester.dependency_intelligence.cli import register_dependency_cli 
 register_dependency_cli(main)
 
 
+def _deprecated(command: str, owner: str) -> None:
+    click.echo(
+        f"Note: 'pyairflowtester {command}' is deprecated; this capability belongs to "
+        f"{owner} in the Data Pipeline Reliability & Quality family. It keeps working "
+        "for now.",
+        err=True,
+    )
+
+
 @main.command("openlineage")
 @click.argument("events", nargs=-1, type=click.Path(exists=True))
 @click.option("--db", "db_path", type=click.Path(), default="airflow-runtime-lineage.sqlite")
 @click.option("--format", "output_format", type=click.Choice(["text", "json"]), default="text")
 def openlineage(events, db_path, output_format):
-    """Ingest OpenLineage JSON/NDJSON runtime events into a local store."""
+    """Ingest OpenLineage JSON/NDJSON runtime events into a local store.
+
+    Deprecated: OpenLineage ingestion belongs to PyBlastRadius
+    ('pyblastradius' OpenLineage discovery), which builds the cross-system graph.
+    """
+    _deprecated("openlineage", "PyBlastRadius (OpenLineage discovery)")
     import json as _json
 
     from pyairflowtester.openlineage import ingest_files

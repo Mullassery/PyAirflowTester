@@ -22,12 +22,12 @@ class TestScanner:
         assert len(scanner.config_rules) > 0
 
     def test_all_dag_rules_wired(self, scanner):
-        """Regression test: scan must run the full DAG rule catalog (AFW001-AFW015),
+        """Regression test: scan must run the full DAG rule catalog (AFW001-AFW021),
         not just the 4 basic rules from dag.py. Previously advanced rules like
         SecretsInCodeRule and HardcodedConnectionRule were defined but never
         wired into Scanner._get_dag_rules()."""
         rule_ids = {rule.id for rule in scanner.dag_rules}
-        expected_ids = {f"AFW{i:03d}" for i in range(1, 16)}
+        expected_ids = {f"AFW{i:03d}" for i in range(1, 22)}
         assert rule_ids == expected_ids
 
     def test_all_config_rules_wired(self, scanner):
