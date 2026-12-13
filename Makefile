@@ -1,4 +1,4 @@
-.PHONY: help install install-dev test test-rust test-python test-integration lint lint-rust format format-rust clean build docs
+.PHONY: help install install-dev test test-python test-integration lint format clean build docs
 
 help:
 	@echo "PyAirflowTester - Development Commands"
@@ -9,15 +9,12 @@ help:
 	@echo ""
 	@echo "Testing:"
 	@echo "  make test                 Run the shipped Python test suite"
-	@echo "  make test-rust            Run optional Rust crate tests (not shipped)"
 	@echo "  make test-python          Run Python tests"
 	@echo "  make test-integration     Run integration tests"
 	@echo ""
 	@echo "Code Quality:"
 	@echo "  make lint                 Run Python linters"
-	@echo "  make lint-rust            Run optional Rust linter (not shipped)"
 	@echo "  make format               Format Python code"
-	@echo "  make format-rust          Format optional Rust crate"
 	@echo "  make type-check           Run type checking (mypy)"
 	@echo ""
 	@echo "Build:"
@@ -36,10 +33,6 @@ install-dev:
 
 test: test-python
 
-test-rust:
-	@echo "Running optional Rust crate tests (not part of the shipped package)..."
-	cargo test --verbose
-
 test-python:
 	@echo "Running Python tests..."
 	pytest python/tests/ -v --cov=pyairflowtester
@@ -52,17 +45,9 @@ lint:
 	@echo "Linting Python code..."
 	ruff check python/
 
-lint-rust:
-	@echo "Linting optional Rust crate (not shipped)..."
-	cargo clippy -- -D warnings
-
 format:
 	@echo "Formatting Python code..."
 	black python/
-
-format-rust:
-	@echo "Formatting optional Rust crate..."
-	cargo fmt
 
 type-check:
 	@echo "Type checking Python code..."
@@ -80,7 +65,6 @@ docs:
 
 clean:
 	@echo "Cleaning build artifacts..."
-	cargo clean
 	rm -rf build/ dist/ *.egg-info target/
 	find . -type d -name __pycache__ -exec rm -rf {} + || true
 	find . -type f -name "*.pyc" -delete || true

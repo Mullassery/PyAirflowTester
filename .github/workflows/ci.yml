@@ -6,53 +6,7 @@ on:
   pull_request:
     branches: [main, develop]
 
-env:
-  CARGO_TERM_COLOR: always
-  RUST_BACKTRACE: 1
-
 jobs:
-  rust-tests:
-    name: Rust Tests & Build
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        rust: [stable, beta]
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@master
-        with:
-          toolchain: ${{ matrix.rust }}
-          components: clippy
-
-      - name: Cache cargo registry
-        uses: actions/cache@v4
-        with:
-          path: ~/.cargo/registry
-          key: ${{ runner.os }}-cargo-registry-${{ hashFiles('**/Cargo.lock') }}
-
-      - name: Cache cargo index
-        uses: actions/cache@v4
-        with:
-          path: ~/.cargo/git
-          key: ${{ runner.os }}-cargo-git-${{ hashFiles('**/Cargo.lock') }}
-
-      - name: Cache cargo build
-        uses: actions/cache@v4
-        with:
-          path: target
-          key: ${{ runner.os }}-cargo-build-target-${{ hashFiles('**/Cargo.lock') }}
-
-      - name: Run tests
-        run: cargo test --verbose
-
-      - name: Run clippy
-        run: cargo clippy -- -D warnings
-
-      - name: Build release
-        run: cargo build --release
-
   python-tests:
     name: Python Tests
     runs-on: ubuntu-latest
@@ -103,27 +57,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # rustsec/audit-check-action@v1 doesn't resolve (repo doesn't exist);
-      # the real action, rustsec/audit-check@v2, installs and builds
-      # cargo-audit fine but its own internal invocation of it
-      # ("Couldn't load ./Cargo.lock", "entity not found") failed for
-      # reasons that couldn't be reproduced by running cargo-audit
-      # directly -- so run it directly instead of depending on a
-      # third-party action's own internal path handling.
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
-
-      # This gate found real advisories in the unwired Rust crate's
-      # dependency tree: as of 2026-10-20, four rustls advisories on 0.23.45
-      # (RUSTSEC-2026-0346, -0347, -0348, -0349; fixed in >=0.23.46). They
-      # do not affect the shipped Python package; continue-on-error keeps
-      # them visible without blocking merges on the unused crate.
-      - name: Run cargo audit
-        continue-on-error: true
-        run: |
-          cargo install cargo-audit
-          cargo audit
-
       - name: Run bandit on Python code
         run: |
           pip install bandit
@@ -161,8 +94,8 @@ jobs:
       - name: Install build
         run: pip install build
 
-      # The shipped package is pure Python (hatchling); the Rust crate in
-      # src/ is an unwired experiment and is deliberately not built here.
+      # The shipped package is pure Python (hatchling). The old PyO3
+      # experiment lives on the experiment/rust-core branch, not here.
       - name: Build wheels
         run: python -m build
 

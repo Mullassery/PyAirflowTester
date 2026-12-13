@@ -47,8 +47,8 @@ Enhancement suggestions are tracked as GitHub issues. Include:
 ### Prerequisites
 - Python 3.10+ (3.10-3.12 are what CI actually tests)
 - Git
-- **Rust toolchain: not required.** This ships as a pure Python package; you only need Rust
-  if you're deliberately working on the separate, unwired experimental crate in `src/*.rs`
+- **Rust toolchain: not required.** This ships as a pure Python package. The old, unwired
+  PyO3 experiment lives on the `experiment/rust-core` branch, not on `main`
   (see README.md "Rust crate status").
 
 ### Installation
@@ -103,19 +103,6 @@ pip install build
 python -m build   # produces dist/*.whl and dist/*.tar.gz, pure Python, no Rust involved
 ```
 
-### Building the separate, unwired Rust experiment (optional, not part of the shipped package)
-
-```bash
-pip install maturin
-maturin build --release   # or `maturin develop`, then import pyairflowtester._core explicitly
-```
-Nothing in the CLI or package imports this even if you build it — see README.md "Rust crate status".
-Note: on at least macOS arm64, `cargo test`/`cargo build --release` on this crate can fail to
-link (`ld: symbol(s) not found ... _Py_InitializeEx` etc.) because `pyo3`'s
-`extension-module` feature (`Cargo.toml`) deliberately doesn't link against libpython —
-reproduced during the 2026-09-19 pass. `cargo clippy` and `cargo check` are unaffected. See
-ROADMAP_HONEST.md.
-
 ## Project Structure
 
 ```
@@ -137,7 +124,6 @@ PyAirflowTester/
 │   │   ├── scanner.py, scoring.py, report.py, models.py, analyzer.py
 │   │   └── __init__.py
 │   └── tests/                        # Test suite (sibling of pyairflowtester/, not nested in it)
-├── src/                               # Rust crate — separate, unwired, see above
 ├── examples/                          # Working examples
 └── docs/                              # Architecture notes + docs/archive/ (superseded planning docs)
 ```

@@ -11,6 +11,10 @@ version of "what works today."
 and the Python CLI/package. Confirmed the Rust crate is unwired and duplicates Python; it is
 not shipped or exposed. See bucket 4 and README's "Rust crate status".
 
+**2026-12-13**: the crate (`src/`, `Cargo.toml`, `Cargo.lock`, `.cargo/`) was moved off `main` to the
+`experiment/rust-core` branch, along with its CI job, `cargo audit` step, Dependabot cargo entry and
+Makefile targets. The Rust notes below describe that branch, not `main`.
+
 **2026-09-27 deep bug-hunt pass**: read every module in `python/pyairflowtester/` line by
 line tracing real data flow (not linting/grepping), verified each suspicion with a concrete
 reproduction before treating it as real, and fixed what was trivial with a regression test.

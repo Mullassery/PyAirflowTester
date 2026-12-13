@@ -57,12 +57,12 @@ PyAirflowTester helps you catch reliability and security issues before deploymen
 
 - **Not a live runtime correlator**: The `Analyzer`/`connect` path for correlating against live Airflow metadata or dbt run history is explicitly stubbed (`AnalyzerNotImplementedError`).
 - **Not a test runner**: It analyzes structure and metadata, not executes DAGs or dbt tests.
-- **Pure Python only (shipped)**: The installable package is built with hatchling from `python/pyairflowtester` and contains no compiled extension. `src/*.rs` is an unwired PyO3 experiment, not part of the wheel, CLI, or supported API. See [Rust crate status](#rust-crate-status-not-shipped).
+- **Pure Python only (shipped)**: The installable package is built with hatchling from `python/pyairflowtester` and contains no compiled extension. The old PyO3 experiment is not on `main`; it is kept on the `experiment/rust-core` branch. See [Rust crate status](#rust-crate-status-not-shipped).
 - **Alpha maturity**: v0.5.4 - core scanning, graph analysis, and scoring are working; runtime correlation is planned.
 
 ## Rust crate status (not shipped)
 
-`src/*.rs` is an independent PyO3 experiment, not a "core" used by the Python package. It is not built by `pyproject.toml` (hatchling packages only `python/pyairflowtester`), not imported by the CLI, and not installed in the wheel. The audit below (2026-10-20) is why it stays unwired:
+The PyO3 experiment that used to live in `src/*.rs` was removed from `main` on 2026-12-13 and is preserved, unchanged, on the [`experiment/rust-core`](https://github.com/mullassery/pyairflowtester/tree/experiment/rust-core) branch. It was never built by `pyproject.toml`, imported by the CLI, or installed in the wheel. The audit below (2026-10-20) is why it was not wired in:
 
 | Module | What it contains | Assessment |
 | --- | --- | --- |
@@ -72,7 +72,7 @@ PyAirflowTester helps you catch reliability and security issues before deploymen
 | `rule_engine.rs` | Generic `Rule` trait, enums, and engine. | Framework only; no production rules are implemented. Python has 33 concrete rules. |
 | `lib.rs` | PyO3 wrappers. | Not usable as an API: `PyRuleEngine` cannot register or evaluate rules, `evaluate_rules` returns fabricated `info` findings, and `PyScorer` exposes only one method. |
 
-Decision: do not ship or expose it. No Rust-only behavior is both unique and trustworthy. The three metadata fields Python previously lacked (`max_task_depth`, `dynamic_dag_detected`, `external_dependencies`) are now implemented by the Python AST parser in `python/pyairflowtester/dag_parser.py` and are exposed through the public `DagParser`/`DagDefinition` API and the `parse-dags` CLI. Shipping PyO3 would require compiled wheels and a Rust toolchain for no user-facing benefit, and exposing the current stubs would be misleading. The crate remains in the repository only as an unwired experiment; it is not on the release or integration path.
+Decision: do not ship or expose it. No Rust-only behavior is both unique and trustworthy. The three metadata fields Python previously lacked (`max_task_depth`, `dynamic_dag_detected`, `external_dependencies`) are now implemented by the Python AST parser in `python/pyairflowtester/dag_parser.py` and are exposed through the public `DagParser`/`DagDefinition` API and the `parse-dags` CLI. Shipping PyO3 would require compiled wheels and a Rust toolchain for no user-facing benefit, and exposing the current stubs would be misleading. Keeping it on `main` made it look like shipped native acceleration and kept CI, `cargo audit` and Dependabot busy on code no user runs, so it now lives only on that branch. Reviving it means a maturin build, per-platform wheels with a pure-Python fallback, and parity tests against the Python implementation.
 
 ## Project status
 

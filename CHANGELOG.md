@@ -5,6 +5,12 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Removed
+- The unwired PyO3 experiment (`src/*.rs`, `Cargo.toml`, `Cargo.lock`, `.cargo/`) is no
+  longer on `main`; it is preserved on the `experiment/rust-core` branch. CI's Rust job and
+  `cargo audit` step, the Dependabot cargo entry, and the `*-rust` Makefile targets went
+  with it. The shipped wheel was already pure Python, so installs are unaffected.
+
 ### Added
 - Python AST DAG parser (`python/pyairflowtester/dag_parser.py`) now populates the
   three metadata fields previously only computed by the unshipped Rust DAG parser:
