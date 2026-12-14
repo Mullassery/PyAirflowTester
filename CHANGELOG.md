@@ -5,6 +5,13 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+- `.github/workflows/release.yml`: on a `v*` tag, builds the wheel and sdist, installs and imports
+  them on Linux, macOS and Windows, publishes to PyPI and attaches the files to the GitHub
+  release. Publishing needs a `PYPI_API_TOKEN` secret, or a PyPI trusted publisher with the
+  repository variable `PYPI_TRUSTED_PUBLISHING=true`; without either the publish job fails
+  and says so.
+
 ## [0.6.0] - 2026-12-14
 
 ### Added
