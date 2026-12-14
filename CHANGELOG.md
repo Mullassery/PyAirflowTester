@@ -8,6 +8,11 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 ## [0.6.0] - 2026-12-14
 
 ### Added
+- `pyairflowtester family [--json] [--inbox DIR] [--no-probe]`: which tools of the Data Pipeline
+  Reliability & Quality family are installed (versions, what each covers, and any found on
+  `PATH` that cannot run), which pipeline phases none of them covers, and each tool's newest
+  report in the findings inbox. Every PAIF report carries the same view under
+  `provenance.family` (`PAIF_FAMILY=0` leaves it out).
 - `scan --format paif` with every DAG and `airflow.cfg` finding on `airflow.dag:<dag_id>`, and
   `scan --fail-on SEVERITY` (default `never`, as before). Part of the Data Pipeline Reliability & Quality family: findings are written as PAIF 1.0, the family's shared format, and with `PAIF_OUTPUT_DIR` set a copy goes to the family's inbox, where PyTaskWireCheck merges them.
 - `scan --format json` with `--dags` and `--dbt` reports `dbt_tasks`: each task that runs dbt, its

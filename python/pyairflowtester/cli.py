@@ -10,6 +10,7 @@ import click
 from rich.console import Console
 from rich.table import Table
 
+from pyairflowtester import _family
 from pyairflowtester.analyzer import Analyzer, AnalyzerNotImplementedError
 from pyairflowtester.dag_parser import DagParser
 from pyairflowtester.report import ReportGenerator
@@ -528,6 +529,22 @@ def columns(sql_file, dialect, output_format):
         click.echo(f"  {output} <- {', '.join(sources) or '(unknown)'}")
     for warning in lineage.warnings:
         click.echo(f"  warning: {warning}")
+
+
+@main.command("family")
+@click.option("--json", "as_json", is_flag=True, help="Print the report as JSON.")
+@click.option(
+    "--inbox", metavar="DIR", help="Findings inbox to read (default: PAIF_OUTPUT_DIR)."
+)
+@click.option(
+    "--no-probe",
+    is_flag=True,
+    help="Do not run '<tool> --version' for tools found only on PATH.",
+)
+def family_command(as_json: bool, inbox: "str | None", no_probe: bool) -> None:
+    """Show which family tools are installed, what they cover, and their latest reports."""
+    code = _family.run("PyAirflowTester", inbox=inbox, as_json=as_json, probe=not no_probe)
+    click.get_current_context().exit(code)
 
 
 if __name__ == "__main__":

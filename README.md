@@ -123,6 +123,37 @@ pyairflowtester dependency blast-radius -n dag_my_dag
 pyairflowtester serve --port 8080
 ```
 
+### Which dbt models each DAG task runs
+
+With `--dags` and `--dbt`, `scan --format json` lists every task whose command runs dbt
+under `dbt_tasks`, and the selected dbt nodes come from the project's `target/manifest.json`:
+
+```bash
+pyairflowtester scan . --dags dags/ --dbt dbt/ --format json --output scan.json
+```
+
+```json
+{
+  "dags_dir": "/repo/dags",
+  "dbt_tasks": [
+    {
+      "file": "orders_dag.py", "dag_id": "orders_daily", "task_id": "dbt", "line": 19,
+      "verbs": ["run"], "selectors": ["stg_orders+"],
+      "nodes": ["dbt.model:customers", "dbt.model:orders", "dbt.model:stg_orders"]
+    }
+  ]
+}
+```
+
+Selectors follow dbt's syntax (names, `tag:`, `path:`, `source:`, `fqn:`,
+`resource_type:`, wildcards, `n+`/`+n`, `@`, and comma intersections). `state:` and
+`config:` selectors need a dbt run to resolve, so they are listed under `unresolved`
+instead of being guessed. `nodes` lists the models, seeds and snapshots a task builds or
+tests, as `dbt.model:<name>`-style ids (the ids PyDBTGuard uses). DAG files that could not
+be parsed are listed in `dbt_task_errors`. PyBlastRadius reads this file
+(`pyblastradius scan pyairflowtester://report=scan.json`) to link DAG tasks to the models
+they build.
+
 ### Programmatic usage
 
 ```python
@@ -169,6 +200,29 @@ Full shipped/blocked/rejected detail: [`docs/internal/QUEUE_STATUS.md`](docs/int
 - [Security policy](SECURITY.md)
 - [Code of conduct](CODE_OF_CONDUCT.md)
 - [Changelog](CHANGELOG.md)
+
+## Which family tools are here: `pyairflowtester family`
+
+PyAirflowTester is one of the 16 tools of the Data Pipeline Reliability & Quality family, which hand
+findings to each other as PAIF 1.0 files ([who owns what](https://github.com/Mullassery/PyTaskWireCheck/blob/main/docs/family/ownership.md)).
+`pyairflowtester family` shows, from what is on this machine:
+
+- which of the other tools are installed (in this Python environment, or on `PATH`), their
+  versions and what each one covers; a tool found on `PATH` that cannot run is reported as
+  broken, with the reason;
+- which pipeline phases none of the installed tools covers, and which tool would;
+- each tool's newest report in the findings inbox (`PAIF_OUTPUT_DIR`, or `--inbox DIR`):
+  when it ran, which command, and how many findings of each severity.
+
+```bash
+pyairflowtester family              # readable report
+pyairflowtester family --json       # family-report/1 JSON
+pyairflowtester family --no-probe   # do not run '<tool> --version' on the tools found
+```
+
+It exits 0, or 2 when `--inbox` names a directory that does not exist. Every PAIF report PyAirflowTester writes carries the
+same view, without running anything, under `provenance.family`; `PAIF_FAMILY=0` leaves it
+out.
 
 ## License
 
