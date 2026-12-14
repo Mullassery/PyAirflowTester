@@ -533,9 +533,7 @@ def columns(sql_file, dialect, output_format):
 
 @main.command("family")
 @click.option("--json", "as_json", is_flag=True, help="Print the report as JSON.")
-@click.option(
-    "--inbox", metavar="DIR", help="Findings inbox to read (default: PAIF_OUTPUT_DIR)."
-)
+@click.option("--inbox", metavar="DIR", help="Findings inbox to read (default: PAIF_OUTPUT_DIR).")
 @click.option(
     "--no-probe",
     is_flag=True,

@@ -45,7 +45,7 @@ def looks_personal(name: str) -> bool:
         from pyprivacycore import classify_field  # type: ignore[import-not-found]
     except ImportError:
         return bool(_PII.search(name.lower()))
-    return classify_field(name).category != "unclassified"
+    return bool(classify_field(name).category != "unclassified")
 
 
 def _parse(source: str) -> Optional[ast.Module]:

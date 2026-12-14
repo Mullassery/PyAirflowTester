@@ -205,9 +205,7 @@ def _dag_id_of(call: ast.Call) -> Optional[str]:
     name = (
         func.id
         if isinstance(func, ast.Name)
-        else func.attr
-        if isinstance(func, ast.Attribute)
-        else ""
+        else func.attr if isinstance(func, ast.Attribute) else ""
     )
     if name != "DAG":
         return None
