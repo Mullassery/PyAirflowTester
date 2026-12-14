@@ -5,13 +5,17 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
-### Removed
-- The unwired PyO3 experiment (`src/*.rs`, `Cargo.toml`, `Cargo.lock`, `.cargo/`) is no
-  longer on `main`; it is preserved on the `experiment/rust-core` branch. CI's Rust job and
-  `cargo audit` step, the Dependabot cargo entry, and the `*-rust` Makefile targets went
-  with it. The shipped wheel was already pure Python, so installs are unaffected.
+## [0.6.0] - 2026-12-14
 
 ### Added
+- `scan --format paif` with every DAG and `airflow.cfg` finding on `airflow.dag:<dag_id>`, and
+  `scan --fail-on SEVERITY` (default `never`, as before). Part of the Data Pipeline Reliability & Quality family: findings are written as PAIF 1.0, the family's shared format, and with `PAIF_OUTPUT_DIR` set a copy goes to the family's inbox, where PyTaskWireCheck merges them.
+- `scan --format json` with `--dags` and `--dbt` reports `dbt_tasks`: each task that runs dbt, its
+  verbs, selectors, and the dbt nodes they select (dbt's selector syntax, including graph
+  operators and intersections); `state:`/`config:` selectors are listed as unresolved.
+- Rules AFW016 (clock calls in task code), AFW017 (dynamic `start_date`), AFW018 (catchup without
+  `max_active_runs`), AFW019/AFW020 (personal data in task logs / XCom), AFW021 (dbt selectors
+  that match no dbt node).
 - Python AST DAG parser (`python/pyairflowtester/dag_parser.py`) now populates the
   three metadata fields previously only computed by the unshipped Rust DAG parser:
   `max_task_depth` (longest `>>`/`<<`/`set_upstream`/`set_downstream` dependency
@@ -22,6 +26,21 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
   `DagDefinition.to_dict()` and the `pyairflowtester parse-dags` CLI command
   (`--format json` for machine-readable output). Adds focused tests for linear,
   branching, dynamic, and external-dependency DAG fixtures.
+
+### Deprecated
+- DBT001-DBT003 (PyDBTGuard owns dbt analysis), the `dependency` commands and `openlineage`
+  (PyBlastRadius owns the cross-system graph). They keep working and print a notice.
+
+### Fixed
+- With no violations, `scan --output` wrote no report at all; it now writes one.
+- PAIF reports are scoped by DAG folder, so scanning a second folder no longer replaces the first
+  folder's findings in the inbox. A failed PAIF write exits 2 with the path and reason.
+
+### Removed
+- The unwired PyO3 experiment (`src/*.rs`, `Cargo.toml`, `Cargo.lock`, `.cargo/`) is no
+  longer on `main`; it is preserved on the `experiment/rust-core` branch. CI's Rust job and
+  `cargo audit` step, the Dependabot cargo entry, and the `*-rust` Makefile targets went
+  with it. The shipped wheel was already pure Python, so installs are unaffected.
 
 ### Changed
 - Audited the unwired Rust crate (`src/*.rs`) against the Python implementation and

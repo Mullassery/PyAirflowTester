@@ -58,7 +58,7 @@ PyAirflowTester helps you catch reliability and security issues before deploymen
 - **Not a live runtime correlator**: The `Analyzer`/`connect` path for correlating against live Airflow metadata or dbt run history is explicitly stubbed (`AnalyzerNotImplementedError`).
 - **Not a test runner**: It analyzes structure and metadata, not executes DAGs or dbt tests.
 - **Pure Python only (shipped)**: The installable package is built with hatchling from `python/pyairflowtester` and contains no compiled extension. The old PyO3 experiment is not on `main`; it is kept on the `experiment/rust-core` branch. See [Rust crate status](#rust-crate-status-not-shipped).
-- **Alpha maturity**: v0.5.4 - core scanning, graph analysis, and scoring are working; runtime correlation is planned.
+- **Alpha maturity**: v0.6.0 - core scanning, graph analysis, and scoring are working; runtime correlation is planned.
 
 ## Rust crate status (not shipped)
 
@@ -76,7 +76,7 @@ Decision: do not ship or expose it. No Rust-only behavior is both unique and tru
 
 ## Project status
 
-Version 0.5.4. Core commands (`scan`, `score`, `rules`, `dependency ...`, `serve`) are functional. The runtime correlation feature is stubbed (not implemented). See [docs/internal/ROADMAP_HONEST.md](docs/internal/ROADMAP_HONEST.md) for details.
+Version 0.6.0. Core commands (`scan`, `score`, `rules`, `dependency ...`, `serve`) are functional. The runtime correlation feature is stubbed (not implemented). See [docs/internal/ROADMAP_HONEST.md](docs/internal/ROADMAP_HONEST.md) for details.
 
 ## Installation
 
