@@ -149,8 +149,30 @@ def scan(path, dags, dbt, airflow_cfg, format, output, severity, fail_on):
                 sys.exit(1)
         return
 
+    # Which dbt models each DAG task builds: written to the JSON report so
+    # dependency graphs (PyBlastRadius) can link DAG tasks to dbt models.
+    extra = {}
+    if dags and format == "json":
+        from pyairflowtester.dbt_wiring import Manifest, dbt_tasks
+
+        dbt_manifest = None
+        if manifest is not None:
+            try:
+                dbt_manifest = Manifest.load(manifest)
+            except ValueError as exc:
+                console.print(f"[red]{exc}[/red]")
+                sys.exit(2)
+        tasks, task_errors = dbt_tasks(Path(dags), dbt_manifest)
+        extra = {"dags_dir": str(Path(dags).resolve()), "dbt_tasks": tasks}
+        if task_errors:
+            extra["dbt_task_errors"] = task_errors
+
     if not all_violations:
         console.print("[green]✓ No violations found![/green]")
+        # Still write the report: a missing file reads as "never ran".
+        if format and output:
+            ReportGenerator().generate(format, [], Path(output), extra)
+            console.print(f"\n[green]Report generated:[/green] {output}")
         return
 
     # Filter by severity
@@ -169,7 +191,7 @@ def scan(path, dags, dbt, airflow_cfg, format, output, severity, fail_on):
     # Generate report if format specified
     if format and output:
         generator = ReportGenerator()
-        report_path = generator.generate(format, filtered, Path(output))
+        report_path = generator.generate(format, filtered, Path(output), extra)
         console.print(f"\n[green]Report generated:[/green] {report_path}")
 
     if fail_on != "never":

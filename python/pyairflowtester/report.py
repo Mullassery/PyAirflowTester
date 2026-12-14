@@ -8,7 +8,7 @@ import json
 import logging
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from pyairflowtester import __version__
 
@@ -18,7 +18,13 @@ logger = logging.getLogger(__name__)
 class ReportGenerator:
     """Generates analysis reports in multiple formats."""
 
-    def generate(self, format: str, violations: List[Dict[str, Any]], output_path: Path) -> Path:
+    def generate(
+        self,
+        format: str,
+        violations: List[Dict[str, Any]],
+        output_path: Path,
+        extra: Optional[Dict[str, Any]] = None,
+    ) -> Path:
         """
         Generate report in specified format.
 
@@ -36,7 +42,7 @@ class ReportGenerator:
         logger.info(f"Generating {format} report to {output_path}")
 
         if format == "json":
-            return self.generate_json(violations, output_path)
+            return self.generate_json(violations, output_path, extra)
         elif format == "html":
             return self.generate_html(violations, output_path)
         elif format == "markdown":
@@ -46,12 +52,18 @@ class ReportGenerator:
         else:
             raise ValueError(f"Unsupported format: {format}")
 
-    def generate_json(self, violations: List[Dict[str, Any]], output_path: Path) -> Path:
-        """Generate JSON report."""
+    def generate_json(
+        self,
+        violations: List[Dict[str, Any]],
+        output_path: Path,
+        extra: Optional[Dict[str, Any]] = None,
+    ) -> Path:
+        """Generate JSON report. ``extra`` adds sections such as ``dbt_tasks``."""
         report = {
             "generated_at": datetime.utcnow().isoformat(),
             "total_violations": len(violations),
             "violations": violations,
+            **(extra or {}),
         }
 
         with open(output_path, "w") as f:
