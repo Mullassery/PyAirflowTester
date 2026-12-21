@@ -1,9 +1,18 @@
 # PyAirflowTester
 
-[![CI](../PyAirflowTester/actions/workflows/ci.yml/badge.svg)](../PyAirflowTester/actions/workflows/ci.yml)
-[![PyPI](https://img.shields.io/pypi/v/pyairflowtester.svg)](https://pypi.org/project/pyairflowtester/)
-[![Python](https://img.shields.io/badge/python-3.9%2B-blue.svg)](https://pypi.org/project/pyairflowtester/)
-[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
+<!-- badges:start -->
+[![PyPI Version](https://img.shields.io/pypi/v/pyairflowtester?logo=pypi&logoColor=white)](https://pypi.org/project/pyairflowtester/)
+[![PyPI Downloads](https://img.shields.io/pypi/dm/pyairflowtester?label=downloads%2Fmonth&logo=pypi&logoColor=white)](https://pypistats.org/packages/pyairflowtester)
+[![Python Versions](https://img.shields.io/pypi/pyversions/pyairflowtester?logo=python&logoColor=white)](https://pypi.org/project/pyairflowtester/)
+[![License](https://img.shields.io/github/license/Mullassery/PyAirflowTester)](https://github.com/Mullassery/PyAirflowTester/blob/main/LICENSE)
+
+[![CI](https://github.com/Mullassery/PyAirflowTester/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Mullassery/PyAirflowTester/actions/workflows/ci.yml)
+
+[![GitHub Stars](https://img.shields.io/github/stars/Mullassery/PyAirflowTester?style=social)](https://github.com/Mullassery/PyAirflowTester/stargazers)
+[![GitHub Forks](https://img.shields.io/github/forks/Mullassery/PyAirflowTester?style=social)](https://github.com/Mullassery/PyAirflowTester/forks)
+[![Last Commit](https://img.shields.io/github/last-commit/Mullassery/PyAirflowTester)](https://github.com/Mullassery/PyAirflowTester/commits/main)
+[![Open Issues](https://img.shields.io/github/issues/Mullassery/PyAirflowTester)](https://github.com/Mullassery/PyAirflowTester/issues)
+<!-- badges:end -->
 
 Static analysis, dependency intelligence, and risk scoring for Airflow DAGs and dbt projects.
 
