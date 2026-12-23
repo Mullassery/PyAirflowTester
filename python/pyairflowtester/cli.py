@@ -5,13 +5,15 @@ PyAirflowTester CLI: Command-line interface for artifact and runtime analysis.
 import json
 import logging
 from pathlib import Path
+from typing import Any, Dict
 
 import click
 from rich.console import Console
+from rich.markup import escape
 from rich.table import Table
 
 from pyairflowtester import _family
-from pyairflowtester.analyzer import Analyzer, AnalyzerNotImplementedError
+from pyairflowtester.analyzer import AirflowConnectionError, Analyzer, UnknownResourceError
 from pyairflowtester.dag_parser import DagParser
 from pyairflowtester.report import ReportGenerator
 from pyairflowtester.scanner import Scanner
@@ -349,32 +351,263 @@ def rules(category, severity, execution_mode):
     console.print(table)
 
 
+def _airflow_options(command):
+    """How to find the metadata database, and how far back to look."""
+    for option in (
+        click.option(
+            "--days",
+            type=click.FloatRange(min=0, min_open=True),
+            default=30,
+            show_default=True,
+            help="Look at runs started in this many days.",
+        ),
+        click.option(
+            "--airflow-db",
+            help="Metadata database address. Others can see a password given here; the "
+            "AIRFLOW__DATABASE__SQL_ALCHEMY_CONN variable avoids that.",
+        ),
+        click.option(
+            "--airflow-home",
+            type=click.Path(exists=True, file_okay=False),
+            help="Airflow home directory, to read the address from its airflow.cfg.",
+        ),
+    ):
+        command = option(command)
+    return command
+
+
 @main.command()
-@click.option(
-    "--airflow-home",
-    type=click.Path(exists=True),
-    help="Airflow home directory",
-)
-@click.option(
-    "--airflow-db",
-    type=str,
-    help="Airflow database connection string",
-)
-def connect(airflow_home, airflow_db):
+@_airflow_options
+def connect(airflow_home, airflow_db, days):
     """
-    Connect to Airflow instance for runtime analysis.
+    Check that Airflow's run history can be read, and show what is in it.
 
-    NOTE: Runtime analysis (the Analyzer subsystem) is not yet implemented.
-    This command reports that plainly instead of a fake success message.
+    The database is only read. Use `pyairflowtester runtime` to analyze it.
     """
-    console.print("[bold cyan]PyAirflowTester Runtime Connection[/bold cyan]\n")
-
-    analyzer = Analyzer(airflow_home=airflow_home, airflow_db=airflow_db)
     try:
-        analyzer.connect()
-    except AnalyzerNotImplementedError as e:
-        console.print(f"[red]✗ {e}[/red]")
-        raise SystemExit(1)
+        with Analyzer(airflow_home, airflow_db, days=days) as analyzer:
+            found = analyzer.overview()
+    except AirflowConnectionError as exc:
+        raise click.ClickException(str(exc)) from exc
+    runs = ", ".join(f"{n} {state}" for state, n in sorted(found["runs"].items())) or "none"
+    click.echo(f"Connected: {found['database']}")
+    click.echo(f"DAGs: {found['dags']}")
+    click.echo(f"Runs in the last {days:g} days: {runs}")
+    click.echo(f"Last run: {found['last_run'] or 'never'}")
+
+
+@main.command()
+@_airflow_options
+@click.option("--dag", "dag_id", help="Only this DAG: each failed run and where it began.")
+@click.option("--blast-radius", help="What is downstream of this DAG, DAG.TASK or dbt node.")
+@click.option(
+    "--dags",
+    type=click.Path(exists=True, file_okay=False),
+    help="DAGs folder: scan it, and show which findings are on DAGs that fail.",
+)
+@click.option(
+    "--dbt",
+    type=click.Path(exists=True, file_okay=False),
+    help="dbt project folder, for its manifest and latest test results.",
+)
+@click.option(
+    "--dbt-results",
+    type=click.Path(exists=True),
+    multiple=True,
+    help="Kept run_results file, or a folder of them. Flaky dbt tests need a history.",
+)
+@click.option("--limit", type=click.IntRange(min=1), default=20, show_default=True)
+@click.option("--format", "output_format", type=click.Choice(["text", "json"]), default="text")
+def runtime(
+    airflow_home,
+    airflow_db,
+    days,
+    dag_id,
+    blast_radius,
+    dags,
+    dbt,
+    dbt_results,
+    limit,
+    output_format,
+):
+    """
+    Analyze what really failed, from Airflow's and dbt's own history.
+
+    Shows the tasks that fail most, failures that stop other tasks, flaky
+    tasks and dbt tests, and static findings on DAGs that do fail. The
+    metadata database is only read.
+    """
+    try:
+        with Analyzer(
+            airflow_home, airflow_db, days=days, dbt_project=dbt, dbt_results=dbt_results
+        ) as analyzer:
+            report: Dict[str, Any] = {"overview": analyzer.overview()}
+            if blast_radius:
+                report["blast_radius"] = _blast_radius(analyzer, blast_radius)
+            elif dag_id:
+                report["failed_runs"] = analyzer.analyze_dag_failures(dag_id)[:limit]
+                report["hotspots"] = [
+                    h for h in analyzer.detect_hotspots() if h["dag_id"] == dag_id
+                ][:limit]
+            else:
+                report["hotspots"] = analyzer.detect_hotspots(limit)
+                report["cascades"] = analyzer.analyze_cascade_failures()[:limit]
+                if dags:
+                    report["correlation"] = analyzer.correlate(
+                        Scanner(Path(dbt) / "target" / "manifest.json" if dbt else None).scan_dags(
+                            Path(dags)
+                        ),
+                        dags,
+                    )
+                if dbt_results or (dbt and (Path(dbt) / "target" / "run_results.json").is_file()):
+                    report["dbt_test_failures"] = analyzer.get_dbt_test_failures()[:limit]
+                    report["flaky_dbt_tests"] = analyzer.detect_flaky_tests()[:limit]
+    except (AirflowConnectionError, ValueError, OSError) as exc:
+        raise click.ClickException(str(exc)) from exc
+    if output_format == "json":
+        click.echo(json.dumps(report, indent=2))
+    else:
+        _display_runtime(report, days, limit)
+
+
+def _blast_radius(analyzer, source):
+    """A DAG, a task or a dbt node: whichever has this name."""
+    kinds = ["dag", "task"] + (["model"] if analyzer.manifest else [])
+    for kind in kinds:
+        try:
+            return analyzer.calculate_blast_radius(source, kind)
+        except UnknownResourceError:
+            continue
+    raise UnknownResourceError(f"No DAG, DAG.TASK or dbt node is called {source!r}")
+
+
+def _display_runtime(report, days, limit):
+    console = Console()
+
+    def short(at):
+        return str(at or "")[:16].replace("T", " ")
+
+    def table(title, columns, rows, empty):
+        if not rows:
+            console.print(f"[green]{empty}[/green]")
+            return
+        t = Table(title=title)
+        for column in columns:
+            t.add_column(column, overflow="fold")
+        for row in rows[:limit]:
+            t.add_row(*(escape(", ".join(v) if isinstance(v, list) else str(v)) for v in row))
+        console.print(t)
+
+    runs = report["overview"]["runs"]
+    console.print(
+        f"{sum(runs.values())} runs in the last {days:g} days, {runs.get('failed', 0)} failed.\n"
+    )
+    if "blast_radius" in report:
+        found = report["blast_radius"]
+        console.print(f"Downstream of {found['source_type']} {escape(found['source'])}:")
+        for name in ("dags", "tasks", "dbt_nodes"):
+            console.print(f"  {name.replace('_', ' ')}: {escape(', '.join(found[name]) or 'none')}")
+        if found["observed"]:
+            seen = found["observed"]
+            console.print(
+                f"Seen in this period: {seen['failed_runs']} failed runs, "
+                f"{seen['blocked_tasks']} tasks kept from running."
+            )
+        return
+    if "failed_runs" in report:
+        table(
+            "Failed runs",
+            ["Run", "Started (UTC)", "Began with", "Also failed", "Never ran"],
+            [
+                (r["run_id"], short(r["started"]), r["root_causes"], r["also_failed"], r["blocked"])
+                for r in report["failed_runs"]
+            ],
+            "No failed runs.",
+        )
+    table(
+        "Failing tasks",
+        [
+            "Task",
+            "Failed runs",
+            "Saved by retry",
+            "Tasks blocked",
+            "Minutes lost",
+            "Last failure (UTC)",
+        ],
+        [
+            (
+                f"{h['dag_id']}.{h['task_id']}",
+                f"{h['failed_runs']} of {h['runs']}",
+                h["recovered_runs"],
+                h["blocked_tasks"],
+                f"{h['seconds_lost'] / 60:.1f}",
+                short(h["last_failure"]),
+            )
+            for h in report["hotspots"]
+        ],
+        "No task failed.",
+    )
+    if report.get("cascades"):
+        table(
+            "Failures that stopped other tasks",
+            ["Task", "Runs", "Never ran", "DAGs waiting for these"],
+            [
+                (
+                    f"{c['dag_id']}.{c['task_id']}",
+                    c["cascading_runs"],
+                    c["blocked_tasks"],
+                    c["dags_waiting"],
+                )
+                for c in report["cascades"]
+            ],
+            "",
+        )
+    if "correlation" in report:
+        joined = report["correlation"]
+        table(
+            "Findings on DAGs that fail (not proof that one causes the other)",
+            ["Rule", "Severity", "File", "Failed runs", "Finding"],
+            [
+                (
+                    f["rule_id"],
+                    f["severity"],
+                    f["file"],
+                    f"{f['observed']['failed_runs']} of {f['observed']['runs']}",
+                    f["message"],
+                )
+                for f in joined["findings"]
+                if f["observed"]["failed_runs"]
+            ],
+            "No finding is on a DAG that failed.",
+        )
+        if joined["unexplained"]:
+            names = ", ".join(u["dag_id"] for u in joined["unexplained"])
+            console.print(f"Failing without any finding: {escape(names)}")
+    if "dbt_test_failures" in report:
+        table(
+            "dbt tests that did not pass",
+            ["Test", "Status", "When", "Message"],
+            [
+                (f["test"], f["status"], short(f["at"]), f["message"] or "")
+                for f in report["dbt_test_failures"]
+            ],
+            "Every dbt test passed.",
+        )
+        if report["flaky_dbt_tests"]:
+            table(
+                "dbt tests that keep changing",
+                ["Test", "Failed", "Changes", "Failing now"],
+                [
+                    (
+                        f["test"],
+                        f"{f['failed_runs']} of {f['runs']}",
+                        f["flips"],
+                        "yes" if f["failing_now"] else "no",
+                    )
+                    for f in report["flaky_dbt_tests"]
+                ],
+                "",
+            )
 
 
 @main.command()

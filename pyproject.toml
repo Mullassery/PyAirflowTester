@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "pyairflowtester"
-version = "0.6.0"
+version = "0.7.0"
 description = "Unified Airflow + dbt reliability and quality platform"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -14,7 +14,7 @@ authors = [
 ]
 keywords = ["airflow", "dbt", "reliability", "testing", "quality"]
 classifiers = [
-    "Development Status :: 3 - Alpha",
+    "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
@@ -31,8 +31,12 @@ dependencies = [
 
 [project.optional-dependencies]
 lineage = ["sqlglot>=25.0"]
+# Runtime analysis reads a SQLite metadata database without any of these.
+postgres = ["sqlalchemy>=1.4", "psycopg2-binary>=2.9"]
+mysql = ["sqlalchemy>=1.4", "pymysql>=1.1"]
 dev = [
     "jsonschema>=4.17",
+    "sqlglot>=25.0",  # column lineage tests
     "pytest>=7.4.3",
     "pytest-cov>=4.1.0",
     "pytest-asyncio>=0.21.1",
@@ -70,7 +74,7 @@ pyairflowtester = "pyairflowtester.cli:main"
 packages = ["python/pyairflowtester"]
 
 [tool.pytest.ini_options]
-testpaths = ["python/tests"]
+testpaths = ["python/tests", "tests"]
 python_files = ["test_*.py", "*_test.py"]
 addopts = "-v --cov=pyairflowtester --cov-report=term-missing"
 

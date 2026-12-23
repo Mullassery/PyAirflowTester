@@ -4,11 +4,13 @@ Report generation module.
 Generates reports in multiple formats: JSON, HTML, Markdown, SARIF.
 """
 
+import html as html_text
 import json
 import logging
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+from urllib.parse import quote
 
 from pyairflowtester import __version__
 
@@ -128,10 +130,10 @@ class ReportGenerator:
             severity = v.get("severity", "info")
             html += f"""
                 <tr class="{severity}">
-                    <td>{v.get("rule_id", "")}</td>
+                    <td>{html_text.escape(str(v.get("rule_id", "")))}</td>
                     <td><strong>{severity.upper()}</strong></td>
-                    <td>{v.get("affected_resource", "")}</td>
-                    <td>{v.get("message", "")}</td>
+                    <td>{html_text.escape(str(v.get("affected_resource", "")))}</td>
+                    <td>{html_text.escape(str(v.get("message", "")))}</td>
                 </tr>
 """
 
@@ -168,8 +170,10 @@ Generated: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}
         for v in violations:
             rule_id = v.get("rule_id", "")
             severity = v.get("severity", "info")
-            resource = v.get("affected_resource", "")
-            message = v.get("message", "")
+            resource, message = (
+                str(v.get(key, "")).replace("|", "\\|").replace("\n", " ")
+                for key in ("affected_resource", "message")
+            )
             md += f"| {rule_id} | {severity} | {resource} | {message} |\n"
 
         with open(output_path, "w") as f:
@@ -200,7 +204,9 @@ Generated: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}
                             "locations": [
                                 {
                                     "physicalLocation": {
-                                        "artifactLocation": {"uri": v.get("affected_resource", "")}
+                                        "artifactLocation": {"uri": self._uri(v)},
+                                        # GitHub needs a line; the first stands for the file.
+                                        "region": {"startLine": max(1, int(v.get("line") or 1))},
                                     }
                                 }
                             ],
@@ -216,6 +222,21 @@ Generated: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}
 
         logger.info(f"SARIF report generated: {output_path}")
         return output_path
+
+    @staticmethod
+    def _uri(violation: Dict[str, Any]) -> str:
+        """Where a finding is, relative to the current directory if it is inside it.
+
+        GitHub matches this with files in the repository, so run the scan from its root.
+        """
+        path = violation.get("path")
+        if not path:
+            return quote(str(violation.get("file") or violation.get("affected_resource") or ""))
+        full = Path(path).resolve()
+        try:
+            return quote(full.relative_to(Path.cwd().resolve()).as_posix())
+        except ValueError:
+            return full.as_uri()
 
     @staticmethod
     def _severity_to_level(severity: str) -> str:

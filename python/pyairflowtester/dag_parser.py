@@ -431,6 +431,22 @@ def _count_tasks(tree: ast.AST, task_ids: Dict[str, str]) -> int:
     return len({task_ids[name] for name in task_ids})
 
 
+def dag_files(folder: Path) -> List[Path]:
+    """The Python files Airflow would load from a DAG folder, subfolders included.
+
+    Files that start with an underscore are helpers by convention.
+    """
+    skipped = ("__pycache__", "venv", "node_modules")
+    return [
+        path
+        for path in sorted(Path(folder).rglob("*.py"))
+        if not path.name.startswith("_")
+        and not any(
+            part.startswith(".") or part in skipped for part in path.relative_to(folder).parts[:-1]
+        )
+    ]
+
+
 class DagParser:
     """Parse Airflow DAG files into :class:`DagDefinition` metadata."""
 
@@ -469,9 +485,7 @@ class DagParser:
     def parse_directory(self, directory: Union[str, Path]) -> List[DagDefinition]:
         """Parse every non-private ``*.py`` file in a directory."""
         dags = []
-        for path in sorted(Path(directory).glob("*.py")):
-            if path.name.startswith("_"):
-                continue
+        for path in dag_files(Path(directory)):
             try:
                 dags.append(self.parse_file(path))
             except (OSError, SyntaxError) as exc:

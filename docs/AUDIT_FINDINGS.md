@@ -44,7 +44,7 @@
 - Differentiation from similar tools
 
 ## Limitations
-- No live runtime correlation
+- No live runtime correlation (added since, see README's Runtime analysis)
 - Not a test runner
 - Rust experiment not integrated
 

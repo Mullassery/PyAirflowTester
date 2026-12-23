@@ -9,6 +9,8 @@ import logging
 from pathlib import Path
 from typing import Any, Dict, List
 
+from pyairflowtester.dag_parser import dag_files
+
 logger = logging.getLogger(__name__)
 
 
@@ -36,12 +38,11 @@ class Scanner:
         Returns:
             List of violations found
         """
-        violations = []
+        violations: List[Dict[str, Any]] = []
         logger.info(f"Scanning DAGs in {dags_path}")
 
-        for dag_file in dags_path.glob("*.py"):
-            if dag_file.name.startswith("_"):
-                continue
+        for dag_file in dag_files(dags_path):
+            inside = dag_file.relative_to(dags_path)
 
             try:
                 with open(dag_file) as f:
@@ -56,7 +57,12 @@ class Scanner:
             for rule in self.dag_rules:
                 try:
                     rule_violations = rule.evaluate(source_code, dag_file.name)
-                    violations.extend(rule_violations)
+                    # Some rules name an import or an operator as the resource,
+                    # so say separately which file it was in.
+                    violations.extend(
+                        {**v, "file": inside.as_posix(), "path": str(dag_file)}
+                        for v in rule_violations
+                    )
                 except Exception as e:
                     logger.warning(
                         f"Rule {getattr(rule, 'id', rule.__class__.__name__)} "
@@ -90,7 +96,7 @@ class Scanner:
         for rule in self.config_rules:
             try:
                 rule_violations = rule.evaluate(config)
-                violations.extend(rule_violations)
+                violations.extend({**v, "path": str(config_path)} for v in rule_violations)
             except Exception as e:
                 logger.warning(
                     f"Rule {getattr(rule, 'id', rule.__class__.__name__)} "
