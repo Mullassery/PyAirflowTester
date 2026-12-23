@@ -14,7 +14,7 @@
 [![Open Issues](https://img.shields.io/github/issues/Mullassery/PyAirflowTester)](https://github.com/Mullassery/PyAirflowTester/issues)
 <!-- badges:end -->
 
-Static analysis, dependency intelligence, and risk scoring for Airflow DAGs and dbt projects.
+Static analysis, run-history analysis, dependency intelligence, and risk scoring for Airflow DAGs and dbt projects.
 
 > **Not to be confused with [PyDBTGuard](../PyDBTGuard) or [PyBeamGuard](../PyBeamGuard):** PyAirflowTester validates Airflow DAGs (and dbt runs); PyDBTGuard analyzes dbt manifests; PyBeamGuard analyzes Beam/Dataflow pipelines.
 
@@ -48,6 +48,7 @@ PyAirflowTester helps you catch reliability and security issues before deploymen
 - **Static analysis**: 33 rules covering DAGs, dbt manifests, and Airflow configuration (secrets, SLAs, cycles, config issues, etc.).
 - **Parsed DAG metadata**: AST-based task depth (longest dependency chain), dynamic-DAG detection (loops, `globals()`, task groups, dynamic task mapping), and external systems referenced by operator classes, `conn_id`, SQL, or imports.
 - **Unified dependency graph**: Combines Airflow DAG edges with dbt lineage from `manifest.json`.
+- **Runtime correlation**: Reads Airflow's own run history (read-only) and kept dbt results: which tasks fail most, which failures stop other tasks and DAGs, what only passes on a retry, and which static findings are on DAGs that really fail. See [Runtime analysis](#runtime-analysis).
 - **Impact & blast radius**: Understand what breaks downstream if a node changes.
 - **Risk scoring**: Aggregate 0-100 risk score with filtering by severity.
 - **CI-friendly**: JSON, HTML, and SARIF output for GitHub code scanning.
@@ -64,10 +65,10 @@ PyAirflowTester helps you catch reliability and security issues before deploymen
 
 ## What it is not
 
-- **Not a live runtime correlator**: The `Analyzer`/`connect` path for correlating against live Airflow metadata or dbt run history is explicitly stubbed (`AnalyzerNotImplementedError`).
+- **Not a monitor**: `runtime` answers when you run it. It does not watch Airflow, send alerts or keep a history of its own.
 - **Not a test runner**: It analyzes structure and metadata, not executes DAGs or dbt tests.
 - **Pure Python only (shipped)**: The installable package is built with hatchling from `python/pyairflowtester` and contains no compiled extension. The old PyO3 experiment is not on `main`; it is kept on the `experiment/rust-core` branch. See [Rust crate status](#rust-crate-status-not-shipped).
-- **Alpha maturity**: v0.6.0 - core scanning, graph analysis, and scoring are working; runtime correlation is planned.
+- **Not finished**: beta. Scanning, graph analysis, scoring and runtime analysis are tested, the last against databases recorded by real Airflow 2.9, 2.10 and 3.1 on SQLite and PostgreSQL. Reading a MySQL metadata database is alpha: it has not been run against a MySQL server.
 
 ## Rust crate status (not shipped)
 
@@ -85,7 +86,25 @@ Decision: do not ship or expose it. No Rust-only behavior is both unique and tru
 
 ## Project status
 
-Version 0.6.0. Core commands (`scan`, `score`, `rules`, `dependency ...`, `serve`) are functional. The runtime correlation feature is stubbed (not implemented). See [docs/internal/ROADMAP_HONEST.md](docs/internal/ROADMAP_HONEST.md) for details.
+**Beta.** Version 0.7.0. Core commands (`scan`, `score`, `rules`, `dependency ...`, `connect`, `runtime`, `serve`) are functional. See [docs/internal/ROADMAP_HONEST.md](docs/internal/ROADMAP_HONEST.md) for details.
+
+## What is tested
+
+**Well**: automated tests run the real code, including failures, against the real database or service it needs. **Partly**: only some paths are tested, or a local stand-in replaces the outside service. **No**: no automated test runs it. Try anything not marked **Well** with your own setup before you rely on it.
+
+| Area | Tested | How | Not tested |
+|---|---|---|---|
+| The 33 rules for DAGs, dbt and `airflow.cfg` | **Well** | Unit tests with good and bad examples of each | A large collection of real projects: expect some false alarms |
+| Dependency graph, blast radius, risk score | **Well** | Unit tests; 82% of all code is run by the tests | No known gap |
+| Runtime analysis on SQLite and PostgreSQL | **Well** | Databases recorded by real Airflow 2.9, 2.10 and 3.1 | Very large run histories |
+| Reports: PAIF, SARIF, JSON, HTML, Markdown | **Partly** | PAIF against its schema; what SARIF, HTML and Markdown say, after a real scan | Uploading SARIF to GitHub |
+| Column lineage and OpenLineage events | **Partly** | Six unit tests | SQL dialects one by one; events from a live OpenLineage server |
+| Command line | **Partly** | The main commands: about two thirds of that code is run | Most `dependency` commands: about a third of that code is run |
+| Web dashboard | **Partly** | Its routes, with a test client | In a browser |
+| Runtime analysis on MySQL | **No** | No test | No test has used a MySQL server |
+| Managed Airflow with only a REST API | **No** | No test | Not supported: the metadata database is needed |
+
+Last checked: 2026-12-23.
 
 ## Installation
 
@@ -97,6 +116,12 @@ With web dashboard:
 
 ```bash
 pip install "pyairflowtester[web]"
+```
+
+To read run history from a PostgreSQL or MySQL metadata database (SQLite needs nothing more):
+
+```bash
+pip install "pyairflowtester[postgres]"   # or [mysql]
 ```
 
 From source:
@@ -127,6 +152,9 @@ pyairflowtester parse-dags dags/ --format json
 # Build dependency graph and analyze blast radius
 pyairflowtester dependency build --dags dags/ --dbt-manifest dbt/target/manifest.json
 pyairflowtester dependency blast-radius -n dag_my_dag
+
+# Analyze what really failed in the last 30 days
+pyairflowtester runtime --airflow-home ~/airflow --dags dags/
 
 # Launch web dashboard
 pyairflowtester serve --port 8080
@@ -163,7 +191,45 @@ be parsed are listed in `dbt_task_errors`. PyBlastRadius reads this file
 (`pyblastradius scan pyairflowtester://report=scan.json`) to link DAG tasks to the models
 they build.
 
+### Runtime analysis
+
+`runtime` reads Airflow's metadata database and answers what static analysis cannot:
+
+```bash
+pyairflowtester connect --airflow-home ~/airflow      # can it be read, and what is in it
+pyairflowtester runtime --airflow-home ~/airflow --dags dags/
+pyairflowtester runtime --dag orders_daily            # each failed run, and where it began
+pyairflowtester runtime --blast-radius orders_daily.load --dbt dbt/
+pyairflowtester runtime --dbt dbt/ --dbt-results ci/run_results/ --format json
+```
+
+It finds the database as Airflow does (`AIRFLOW__DATABASE__SQL_ALCHEMY_CONN`, or `airflow.cfg`
+in `AIRFLOW_HOME`), or takes `--airflow-home` or `--airflow-db`. A user that may only read
+`dag_run`, `task_instance`, `task_instance_history`, `task_fail` and `serialized_dag` is enough.
+
+| It shows | How it is decided |
+| --- | --- |
+| Failing tasks | Runs in which the task failed for good, out of those it ran in. *Saved by retry* counts runs where it failed first and then passed: flaky, although the run is green |
+| Where a failed run began | The failed tasks with no failed task upstream. Others failed too because their trigger rule let them run |
+| Tasks and DAGs stopped | `upstream_failed` tasks, put down to the failed task upstream of them; DAGs that are triggered by, wait for, or consume a dataset or asset from those |
+| Blast radius | Task order, links between DAGs, and the dbt nodes a task's command selects, with everything below them in the manifest |
+| Findings on failing DAGs | `scan` findings joined with the runs of the DAGs in that file. A finding on a failing DAG is a place to look, not the proven cause |
+| Flaky dbt tests | Tests that changed between passing and failing at least twice. One change is a break or a fix |
+
+The database is only read: SQLite files are opened read-only and servers are asked for a
+read-only transaction. Task structure is the DAG as last stored, so runs from before a change are
+read against today's tasks. History removed by `airflow db clean` is gone here too. Checked
+against Airflow 2.9.3, 2.10.5 and 3.1.5.
+
 ### Programmatic usage
+
+```python
+from pyairflowtester import Analyzer
+
+with Analyzer(airflow_home="/opt/airflow", days=14, dbt_project="dbt/") as runtime:
+    for spot in runtime.detect_hotspots(limit=5):
+        print(spot["dag_id"], spot["task_id"], spot["failure_rate"], spot["blocked_tasks"])
+```
 
 ```python
 from pyairflowtester import DagParser
@@ -194,8 +260,10 @@ print(f"Blast radius: {blast.blast_radius} nodes, deployable: {blast.deployable}
 
 ## Known issues and deferred work
 
-**Blocked / failed:**
-- Runtime correlation via Airflow REST/dbt run_results.
+**Runtime analysis limits:**
+- Needs the metadata database; managed Airflows that only offer the REST API cannot be read.
+- MySQL is supported but has not been tested against a real server. SQLite and PostgreSQL have.
+- dbt history is only what you keep: dbt overwrites `run_results.json` every time.
 
 **Rejected / deferred:**
 - A test runner.

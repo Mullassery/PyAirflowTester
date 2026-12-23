@@ -121,7 +121,8 @@ PyAirflowTester/
 │   │   ├── rules/                    # Static analysis rules (AFW/DBT/CFG)
 │   │   ├── web/                      # `pyairflowtester serve` FastAPI app
 │   │   ├── cli.py                    # Main CLI entry point
-│   │   ├── scanner.py, scoring.py, report.py, models.py, analyzer.py
+│   │   ├── scanner.py, scoring.py, report.py, models.py
+│   │   ├── analyzer.py, airflow_db.py, dbt_history.py  # Runtime analysis
 │   │   └── __init__.py
 │   └── tests/                        # Test suite (sibling of pyairflowtester/, not nested in it)
 ├── examples/                          # Working examples

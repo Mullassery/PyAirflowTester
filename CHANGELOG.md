@@ -5,12 +5,38 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-24
+
 ### Added
+- Runtime analysis, which was a stub until now. `Analyzer` reads Airflow's metadata database
+  (SQLite, PostgreSQL or MySQL, never writing) and dbt `run_results` files: failed runs and where
+  they began, failing and flaky tasks, failures that stop other tasks and DAGs, blast radius
+  across tasks, DAGs and dbt nodes, dbt test failures and flaky dbt tests, and static findings
+  joined with real failures (`Analyzer.correlate`). New command `pyairflowtester runtime`;
+  `connect` now connects. New extras `postgres` and `mysql`.
+- DAG findings carry `file`, the DAG file they are in.
 - `.github/workflows/release.yml`: on a `v*` tag, builds the wheel and sdist, installs and imports
   them on Linux, macOS and Windows, publishes to PyPI and attaches the files to the GitHub
   release. Publishing needs a `PYPI_API_TOKEN` secret, or a PyPI trusted publisher with the
   repository variable `PYPI_TRUSTED_PUBLISHING=true`; without either the publish job fails
   and says so.
+
+### Changed
+- Development status is beta. Reading a MySQL metadata database stays alpha.
+- `AnalyzerNotImplementedError` is gone: nothing raises it any more. Failing to read the database
+  raises `AirflowConnectionError`, and asking about an unknown DAG, task or model
+  `UnknownResourceError`.
+
+### Fixed
+- `scan` skipped DAG files in subfolders without saying so. Airflow loads them, so `scan` reads
+  them too.
+- SARIF reports named the import, setting or DAG where the file belongs, and gave no line, so
+  GitHub could not show findings in the code. They now name the file and line. Run `scan` from
+  the repository's root.
+- HTML and Markdown reports did not escape text taken from the scanned files.
+- The column lineage and OpenLineage tests in `tests/` were never run, in CI either. They are now.
+- PAIF reports put findings about imports and deprecated operators (AFW003, AFW015) on a DAG named
+  after the module or operator, such as `airflow.dag:pandas`. They are now on the DAG itself.
 
 ## [0.6.0] - 2026-12-14
 

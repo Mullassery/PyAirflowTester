@@ -18,6 +18,7 @@ from typing import Any, Dict, Iterable, List, Mapping, Optional
 
 from pyairflowtester import __version__
 from pyairflowtester._paif import PaifDocument
+from pyairflowtester.dag_parser import dag_files
 
 TOOL = "PyAirflowTester"
 DEPRECATED_RULES = {"DBT001", "DBT002", "DBT003"}
@@ -59,7 +60,7 @@ def build_document(
 
     inputs: List[str] = []
     if dags_dir:
-        inputs += [str(p) for p in sorted(dags_dir.glob("*.py")) if not p.name.startswith("_")]
+        inputs += [str(p) for p in dag_files(dags_dir)]
     if config_path:
         inputs.append(str(config_path))
     manifest = dbt_dir / "target" / "manifest.json" if dbt_dir else None
@@ -85,7 +86,7 @@ def build_document(
         rule = str(v.get("rule_id", "UNKNOWN"))
         if rule in DEPRECATED_RULES:
             continue
-        target = str(v.get("affected_resource") or "")
+        target = str(v.get("file") or v.get("affected_resource") or "")
         path: Optional[str] = None
         if rule.startswith("CFG") or target in config_names:
             rid = "airflow.config:" + (

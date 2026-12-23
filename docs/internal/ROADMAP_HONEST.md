@@ -7,6 +7,11 @@ suite, starting `pyairflowtester serve` and hitting its routes, running `actionl
 not carried forward from old docs without verification. See README.md for the user-facing
 version of "what works today."
 
+**2026-12-23 runtime correlation**: built (`analyzer.py`, `airflow_db.py`, `dbt_history.py`,
+`pyairflowtester runtime`), against history recorded by real Airflow 2.9.3, 2.10.5 and 3.1.5
+schedulers, on SQLite and PostgreSQL. Those recordings are the test fixtures. Not tested: a real
+MySQL server, and dbt results from a large project. Not built: reading through Airflow's REST API.
+
 **2026-10-20 Rust audit**: inspected every module in `src/`, `Cargo.toml`, `pyproject.toml`,
 and the Python CLI/package. Confirmed the Rust crate is unwired and duplicates Python; it is
 not shipped or exposed. See bucket 4 and README's "Rust crate status".
@@ -202,10 +207,6 @@ below (not fixed) because fixing them properly is a design decision, not a drive
 
 ## 4. Not built (no hedging — these don't exist)
 
-- **Runtime correlation (`Analyzer` class / `pyairflowtester connect`).** Every method raises
-  `AnalyzerNotImplementedError` (`python/pyairflowtester/analyzer.py`) by design — not a fake
-  stub, a deliberate fail-fast. Needs a live Airflow metadata DB + dbt run history to build
-  and validate against, which isn't available in this project's current development setup.
 - **Real-time streaming (Kafka/Pub/Sub) integration.** Does not exist anywhere in the
   codebase — confirmed by `grep -ri kafka\|pubsub` returning nothing outside historical/
   archived docs and the now-removed speculative CHANGELOG "Phase 5" entry. Not on any current

@@ -5,11 +5,11 @@ A correlation-first reliability and quality platform that combines static analys
 runtime monitoring, and intelligent correlation to prevent data pipeline failures.
 """
 
-__version__ = "0.6.0"
+__version__ = "0.7.0"
 __author__ = "PyAirflowTester Contributors"
 __license__ = "Apache-2.0"
 
-from pyairflowtester.analyzer import Analyzer, AnalyzerNotImplementedError
+from pyairflowtester.analyzer import AirflowConnectionError, Analyzer, UnknownResourceError
 from pyairflowtester.column_lineage import (
     ColumnLineage,
     LineageUnavailable,
@@ -36,7 +36,8 @@ from pyairflowtester.scanner import Scanner
 __all__ = [
     "Scanner",
     "Analyzer",
-    "AnalyzerNotImplementedError",
+    "AirflowConnectionError",
+    "UnknownResourceError",
     "DagParser",
     "DagDefinition",
     "parse_dag_code",

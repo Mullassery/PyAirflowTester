@@ -6,7 +6,7 @@ This file records what was shipped, what is blocked/failed, and what is rejected
 - OpenLineage runtime lineage ingestion and SQLGlot column-level SQL lineage (`pyairflowtester openlineage` / `columns`).
 
 ## Blocked / failed
-- Runtime correlation via Airflow REST/dbt run_results.
+- Runtime analysis through Airflow's REST API (the metadata database and dbt run_results are supported).
 
 ## Rejected / deferred
 - A test runner.

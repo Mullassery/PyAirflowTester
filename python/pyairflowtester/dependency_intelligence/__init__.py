@@ -107,4 +107,4 @@ __all__ = [
     "ExecutionEvent",
 ]
 
-__version__ = "0.6.0"  # tracks pyairflowtester distribution (Phase 1-4 MVP complete)
+__version__ = "0.7.0"  # tracks pyairflowtester distribution (Phase 1-4 MVP complete)
