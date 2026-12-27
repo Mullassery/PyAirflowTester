@@ -5,6 +5,12 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed
+- `score --compare <ref>` compares against that git ref. It used to print the name and
+  compare nothing.
+- The SLA part of the health score follows defined SLAs. It used to add 10 points
+  whenever a critical node existed, so overall scores can change.
+
 ## [0.7.0] - 2026-12-24
 
 ### Added

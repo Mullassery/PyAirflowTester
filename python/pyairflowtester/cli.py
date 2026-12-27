@@ -2,8 +2,12 @@
 PyAirflowTester CLI: Command-line interface for artifact and runtime analysis.
 """
 
+import io
 import json
 import logging
+import subprocess
+import tarfile
+import tempfile
 from pathlib import Path
 from typing import Any, Dict
 
@@ -204,6 +208,33 @@ def scan(path, dags, dbt, airflow_cfg, format, output, severity, fail_on):
             sys.exit(1)
 
 
+def _scan_all(scanner, root: Path):
+    """Scan the DAGs and dbt models under ``root``."""
+    dags_dir = root / "dags"
+    dbt_dir = root / "dbt"
+    return scanner.scan_dags(dags_dir if dags_dir.exists() else root) + scanner.scan_dbt(
+        dbt_dir if dbt_dir.exists() else root
+    )
+
+
+def _export_git_ref(path: Path, ref: str, dest: Path) -> Path:
+    """Write ``path`` as it was at git ``ref`` into ``dest``, leaving the checkout alone."""
+    if ref.startswith("-"):
+        raise click.ClickException(f"Invalid git ref: {ref}")
+    # Run from inside `path`, `git archive` exports just that subdirectory.
+    result = subprocess.run(
+        ["git", "archive", "--format=tar", ref],
+        cwd=path if path.is_dir() else path.parent,
+        capture_output=True,
+    )
+    if result.returncode != 0:
+        detail = result.stderr.decode(errors="replace").strip()
+        raise click.ClickException(f"Cannot compare to '{ref}': {detail}")
+    with tarfile.open(fileobj=io.BytesIO(result.stdout)) as archive:
+        archive.extractall(dest, filter="data")
+    return dest if path.is_dir() else dest / path.name
+
+
 @main.command()
 @click.argument("path", type=click.Path(exists=True), default=".")
 @click.option(
@@ -234,13 +265,7 @@ def score(path, compare, format):
     scanner = Scanner()
     scorer = scanner._get_scorer()
 
-    # Scan for violations
-    dags_dir = Path(path) / "dags"
-    dag_violations = scanner.scan_dags(dags_dir if dags_dir.exists() else Path(path))
-    dbt_dir = Path(path) / "dbt"
-    dbt_violations = scanner.scan_dbt(dbt_dir if dbt_dir.exists() else Path(path))
-
-    all_violations = dag_violations + dbt_violations
+    all_violations = _scan_all(scanner, Path(path))
 
     # Calculate score
     risk_score = scorer.calculate_risk_score(all_violations)
@@ -257,7 +282,17 @@ def score(path, compare, format):
     console.print(table)
 
     if compare:
-        console.print(f"\n[yellow]Comparing to baseline: {compare}[/yellow]")
+        with tempfile.TemporaryDirectory() as tmp:
+            baseline_path = _export_git_ref(Path(path), compare, Path(tmp))
+            baseline_violations = _scan_all(scanner, baseline_path)
+        baseline = scorer.calculate_risk_score(baseline_violations)
+        console.print(
+            f"\nBaseline {compare}: {baseline:.1f}/100, {len(baseline_violations)} violations"
+        )
+        console.print(
+            f"Change: {risk_score - baseline:+.1f} risk, "
+            f"{len(all_violations) - len(baseline_violations):+d} violations"
+        )
 
 
 @main.command("parse-dags")
