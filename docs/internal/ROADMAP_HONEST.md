@@ -30,7 +30,7 @@ the idiomatic `Dataset("uri")` positional form entirely (masked by a tautologica
 assertion), a CLI option (`dependency build --datasets`) that was silently discarded, and a
 regex missing a word boundary that misreported `pandasql`/`numpydoc`/`torchvision` imports as
 `pandas`/`numpy`/`torch`. Two further real issues were found, verified, and are documented
-below (not fixed) because fixing them properly is a design decision, not a drive-by patch:
+below, and have since been fixed:
 `HealthScoreCalculator._calculate_sla_score`'s formula and the `score --compare` no-op.
 
 ## 1. Built and tested (verified working)
@@ -64,7 +64,8 @@ below (not fixed) because fixing them properly is a design decision, not a drive
 
 ## 2. Built but not tested / thin coverage (works in the paths that are tested; unverified elsewhere)
 
-- **`cli.py` and `dependency_intelligence/cli.py`: 0% test coverage.** These are the actual
+- **`cli.py` and `dependency_intelligence/cli.py`: thin test coverage** (0% at the time of this
+  audit; `test_dependency_cli.py` has been added since). These are the actual
   `click` command wiring that every `pyairflowtester ...` invocation goes through. Every
   underlying class is well-tested, but a broken option name, wrong argument passthrough, or
   exit-code bug in the CLI layer itself would not be caught by the test suite. Manually
