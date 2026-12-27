@@ -5,6 +5,13 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-27
+
+### Changed
+
+- Package metadata names Georgi Mammen Mullassery as author.
+
+
 ## [0.7.0] - 2026-12-24
 
 ### Added
