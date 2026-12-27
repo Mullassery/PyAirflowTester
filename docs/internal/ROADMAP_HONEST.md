@@ -30,7 +30,7 @@ the idiomatic `Dataset("uri")` positional form entirely (masked by a tautologica
 assertion), a CLI option (`dependency build --datasets`) that was silently discarded, and a
 regex missing a word boundary that misreported `pandasql`/`numpydoc`/`torchvision` imports as
 `pandas`/`numpy`/`torch`. Two further real issues were found, verified, and are documented
-below (not fixed) because fixing them properly is a design decision, not a drive-by patch:
+below, and have since been fixed:
 `HealthScoreCalculator._calculate_sla_score`'s formula and the `score --compare` no-op.
 
 ## 1. Built and tested (verified working)
@@ -64,7 +64,8 @@ below (not fixed) because fixing them properly is a design decision, not a drive
 
 ## 2. Built but not tested / thin coverage (works in the paths that are tested; unverified elsewhere)
 
-- **`cli.py` and `dependency_intelligence/cli.py`: 0% test coverage.** These are the actual
+- **`cli.py` and `dependency_intelligence/cli.py`: thin test coverage** (0% at the time of this
+  audit; `test_dependency_cli.py` has been added since). These are the actual
   `click` command wiring that every `pyairflowtester ...` invocation goes through. Every
   underlying class is well-tested, but a broken option name, wrong argument passthrough, or
   exit-code bug in the CLI layer itself would not be caught by the test suite. Manually
@@ -74,36 +75,13 @@ below (not fixed) because fixing them properly is a design decision, not a drive
   one concrete instance of exactly this risk was found and fixed this pass — `dependency
   build`'s `--datasets` option was accepted by click and silently discarded; see CHANGELOG.
   A test now covers that one path; the other CLI commands are still untested at this layer.)
-- **`cli.py`'s `score --compare <branch>` is a complete no-op beyond printing the branch name
-  back** (`python/pyairflowtester/cli.py`, the `score` command, `if compare: console.print(...)`
-  — that's the entire implementation). Verified 2026-09-27: `pyairflowtester score . --compare
-  main` and `pyairflowtester score . --compare this-branch-does-not-exist-xyz` both produce
-  byte-identical scoring output (only the printed line differs) and both exit 0 — there is no
-  git checkout, no baseline scan, no diff, and no validation that the named branch even
-  exists. This directly contradicts README's "Use cases" section, which claims `score
-  --compare main` "catches a PR that raises risk relative to the base branch" — that
-  capability does not exist. The README claim has been corrected to say so plainly. Building
-  the real feature (checkout/read the target ref's DAG files via git, score them too, diff)
-  is a genuine feature, not a one-line fix, so it's left as a documented gap rather than
-  patched here.
-- **`HealthScoreCalculator._calculate_sla_score`** (`dependency_intelligence/intelligence.py`,
-  `_calculate_sla_score`) **is mathematically degenerate and never reflects real SLA data.**
-  The formula is `(critical / max(1, critical)) * 10`, where `critical` is just the count of
-  CRITICAL-severity nodes — dividing a number by itself. Verified 2026-09-27: this returns
-  exactly `10.0` for *any* graph with one or more critical nodes, and exactly `0.0` for a
-  graph with none, regardless of whether any of those nodes actually has an SLA defined,
-  met, or violated. The real `SLAValidator` class (`dependency_intelligence/analytics.py`)
-  that tracks actual SLA definitions/compliance exists but is never wired into
-  `HealthScoreCalculator` at all — `_calculate_sla_score` doesn't take one as input. This
-  silently inflates `HealthScore.overall_score` (and therefore `get_health_summary()`'s
-  user-facing "Excellent/Good/Fair/Poor" status, shown in `pyairflowtester serve`'s `/health`
-  page) by a flat +10 points for any graph containing a critical node, independent of SLA
-  reality. No existing test caught this: `test_calculate_health_score` only asserts
-  `0.0 <= score.overall_score <= 100.0` and equivalent range checks on two other components,
-  never on `sla_score` itself. Fixing this for real requires deciding how SLA
-  definitions/compliance actually get attached to a `Node` (a `metadata` convention? an
-  injected `SLAValidator`?) — an architectural decision, not a drive-by patch, so it's
-  documented here rather than fixed.
+- **`score --compare <ref>`: fixed 2026-12-27.** It used to print the branch name and
+  nothing else. It now exports that git ref, scores it, and prints the difference; an
+  unknown ref is an error.
+- **`HealthScoreCalculator._calculate_sla_score`: fixed 2026-12-27.** It used to add 10
+  points to any graph with a critical node. It now scores the share of critical nodes
+  that have an SLA in the `SLAValidator` passed as `sla_validator`. Without one, critical
+  nodes count as uncovered.
 - **`report.py`: 20% coverage** (`python/pyairflowtester/report.py:31-216` mostly
   uncovered) — HTML/SARIF/JSON report rendering is exercised only incidentally.
 - **`rules/dbt.py`: 22% coverage** (lines 36-77, 93-128, 144-194 uncovered) — the three dbt

@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Dict, List, Optional
 
-from .analytics import TestCoverageAnalyzer
+from .analytics import SLAValidator, TestCoverageAnalyzer
 from .graph import DependencyGraphEngine
 from .models import (
     DependencyGraph,
@@ -61,6 +61,7 @@ class HealthScore:
     test_score: float
     issues_count: int
     critical_issues: int
+    sla_score: float = 0.0
 
 
 class FailurePredictionEngine:
@@ -364,8 +365,10 @@ class HealthScoreCalculator:
         self,
         graph: DependencyGraph,
         test_analyzer: Optional[TestCoverageAnalyzer] = None,
+        sla_validator: Optional[SLAValidator] = None,
     ):
         self.graph = graph
+        self.sla_validator = sla_validator or SLAValidator(graph)
         self.engine = DependencyGraphEngine(graph)
         self.test_analyzer = test_analyzer or TestCoverageAnalyzer(graph)
 
@@ -405,6 +408,7 @@ class HealthScoreCalculator:
             connectivity_score=connectivity_score,
             ownership_score=ownership_score,
             test_score=test_score,
+            sla_score=sla_score,
             issues_count=issues["total"],
             critical_issues=issues["critical"],
         )
@@ -447,9 +451,18 @@ class HealthScoreCalculator:
         return min(20.0, coverage * 20)
 
     def _calculate_sla_score(self) -> float:
-        """Score SLA coverage for critical nodes."""
-        critical = sum(1 for n in self.graph.nodes.values() if n.severity == NodeSeverity.CRITICAL)
-        return min(20.0, (critical / max(1, critical)) * 10)
+        """Score the share of critical nodes that have an SLA defined.
+
+        A graph with no critical nodes has nothing uncovered and scores full
+        marks; an empty graph scores 0, like the other components.
+        """
+        if not self.graph.nodes:
+            return 0.0
+        critical = [n.id for n in self.graph.nodes.values() if n.severity == NodeSeverity.CRITICAL]
+        if not critical:
+            return 20.0
+        covered = sum(1 for node_id in critical if node_id in self.sla_validator.sla_definitions)
+        return covered / len(critical) * 20
 
     def _count_issues(self) -> Dict[str, int]:
         """Count critical and total issues."""

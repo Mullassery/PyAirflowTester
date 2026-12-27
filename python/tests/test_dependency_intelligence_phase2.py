@@ -3,7 +3,7 @@
 from datetime import datetime, timedelta
 
 import pytest
-from pyairflowtester.dependency_intelligence.analytics import TestCoverageAnalyzer
+from pyairflowtester.dependency_intelligence.analytics import SLAValidator, TestCoverageAnalyzer
 from pyairflowtester.dependency_intelligence.intelligence import (
     AnomalyDetector,
     FailurePredictionEngine,
@@ -228,6 +228,18 @@ class TestHealthScoreCalculator:
         assert 0.0 <= score.overall_score <= 100.0
         assert 0.0 <= score.coverage_score <= 20.0
         assert 0.0 <= score.connectivity_score <= 20.0
+
+    def test_sla_score_reflects_defined_slas(self, test_graph):
+        """The SLA score follows real SLA definitions, not a constant."""
+        critical = [n.id for n in test_graph.nodes.values() if n.severity == NodeSeverity.CRITICAL]
+        assert critical
+        validator = SLAValidator(test_graph)
+        calculator = HealthScoreCalculator(test_graph, sla_validator=validator)
+        assert calculator.calculate_health_score().sla_score == 0.0
+
+        for node_id in critical:
+            validator.set_sla(node_id, "1000ms")
+        assert calculator.calculate_health_score().sla_score == 20.0
 
     def test_health_summary(self, test_graph):
         """Test health summary."""
