@@ -86,7 +86,7 @@ Decision: do not ship or expose it. No Rust-only behavior is both unique and tru
 
 ## Project status
 
-**Beta.** Version 0.7.0. Core commands (`scan`, `score`, `rules`, `dependency ...`, `connect`, `runtime`, `serve`) are functional. See [docs/internal/ROADMAP_HONEST.md](docs/internal/ROADMAP_HONEST.md) for details.
+**Beta.** Version 0.7.1. Core commands (`scan`, `score`, `rules`, `dependency ...`, `connect`, `runtime`, `serve`) are functional. See [docs/internal/ROADMAP_HONEST.md](docs/internal/ROADMAP_HONEST.md) for details.
 
 ## What is tested
 
